@@ -43,4 +43,27 @@ class SmsTransactionParserTest {
 
         assertNull(transaction)
     }
+
+    @Test
+    fun parse_expense_sms_with_balance_uses_payment_amount() {
+        val body = "[카드] 승인 12,300원 잔액 1,245,900원"
+
+        val transaction = parser.parse(body = body, sender = "카드사")
+
+        assertNotNull(transaction)
+        assertEquals(12_300L, transaction?.amount)
+        assertEquals(TransactionType.EXPENSE, transaction?.type)
+    }
+
+    @Test
+    fun parse_bank_style_debit_sms_returns_expense() {
+        val body = "[OO은행] 체크카드 사용 8,900원 (버스)"
+
+        val transaction = parser.parse(body = body, sender = "OO은행")
+
+        assertNotNull(transaction)
+        assertEquals(8_900L, transaction?.amount)
+        assertEquals(TransactionType.EXPENSE, transaction?.type)
+        assertEquals(Category.TRANSPORT, transaction?.category)
+    }
 }

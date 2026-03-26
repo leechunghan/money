@@ -13,3 +13,10 @@ enum class Category(val label: String, val type: TransactionType?) {
     ETC_EXPENSE("기타지출", TransactionType.EXPENSE),
     UNKNOWN("미분류", null)
 }
+
+fun Category.isSelectableFor(type: TransactionType): Boolean {
+    return when (type) {
+        TransactionType.INCOME -> this.type == TransactionType.INCOME || this == Category.UNKNOWN
+        TransactionType.EXPENSE -> this.type == TransactionType.EXPENSE || this == Category.UNKNOWN
+    }
+}

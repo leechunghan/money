@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
 import com.money.app.MoneyApplication
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class SmsBroadcastReceiver : BroadcastReceiver() {
     private val parser = SmsTransactionParser()
@@ -20,6 +23,13 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
         val transaction = parser.parse(body = body, sender = sender) ?: return
 
         val app = context.applicationContext as? MoneyApplication ?: return
-        app.repository.addTransaction(transaction)
+        val pendingResult = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                app.repository.addTransaction(transaction)
+            } finally {
+                pendingResult.finish()
+            }
+        }
     }
 }
