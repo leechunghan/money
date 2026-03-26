@@ -53,6 +53,17 @@ sdk.dir=/Users/yourname/Library/Android/sdk
 ./gradlew test
 ```
 
+## GitHub Actions 자동 빌드
+
+- 워크플로우 파일: `.github/workflows/android-build.yml`
+- 트리거
+  - `main` 브랜치 push
+  - `cursor/**` 브랜치 push
+  - `main` 대상 PR
+  - 수동 실행(`workflow_dispatch`)
+- 결과물
+  - Actions 실행 완료 후 **Artifacts > `app-debug-apk`**에서 APK 다운로드
+
 ## 구조
 
 - `sms/SmsBroadcastReceiver`: SMS 수신 진입점
