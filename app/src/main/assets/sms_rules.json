@@ -1,0 +1,38 @@
+{
+  "profiles": [
+    {
+      "name": "KB_CARD",
+      "senderKeywords": ["국민카드", "kbcard", "kb국민"],
+      "incomeKeywords": ["입금", "환급", "캐시백"],
+      "expenseKeywords": ["승인", "결제", "사용", "매입"],
+      "categoryKeywords": {
+        "FOOD": ["스타벅스", "파리바게뜨", "버거킹"],
+        "TRANSPORT": ["카카오t", "고속도로", "지하철"],
+        "SHOPPING": ["쿠팡", "11번가", "지마켓"],
+        "LEISURE": ["넷플릭스", "cgv", "메가박스"]
+      }
+    },
+    {
+      "name": "SHINHAN_CARD",
+      "senderKeywords": ["신한카드", "shinhan"],
+      "incomeKeywords": ["입금", "환급", "정산입금"],
+      "expenseKeywords": ["승인", "일시불", "할부", "사용"],
+      "categoryKeywords": {
+        "FOOD": ["투썸", "메가커피", "서브웨이"],
+        "SHOPPING": ["네이버", "무신사", "올리브영"],
+        "MEDICAL": ["약국", "치과", "병원"]
+      }
+    },
+    {
+      "name": "BANK_ALERT",
+      "senderKeywords": ["국민은행", "신한은행", "우리은행", "하나은행", "농협"],
+      "incomeKeywords": ["입금", "이체입금", "송금받음", "급여이체"],
+      "expenseKeywords": ["출금", "이체출금", "자동이체", "납부"],
+      "categoryKeywords": {
+        "HOUSING": ["관리비", "월세", "전기", "수도", "가스"],
+        "LIVING": ["마트", "생활비"],
+        "TRANSPORT": ["주유", "교통"]
+      }
+    }
+  ]
+}
