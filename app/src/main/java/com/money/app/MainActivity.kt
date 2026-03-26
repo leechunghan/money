@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,13 +22,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Divider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.money.app.model.Category
+import com.money.app.model.CustomCategory
 import com.money.app.model.Transaction
 import com.money.app.model.TransactionType
 import com.money.app.model.isSelectableFor
@@ -70,7 +75,16 @@ class MainActivity : ComponentActivity() {
                     uiState = uiState,
                     onCategoryChange = { id, category ->
                         viewModel.updateCategory(id, category)
-                    }
+                    },
+                    onCustomCategoryChange = { id, customId ->
+                        viewModel.updateCustomCategory(id, customId)
+                    },
+                    onAddCustomCategory = { name, type ->
+                        viewModel.addCustomCategory(name, type)
+                    },
+                    onDeleteCustomCategory = { id ->
+                        viewModel.deleteCustomCategory(id)
+                    },
                 )
             }
         }
@@ -110,7 +124,10 @@ private fun SmsPermissionGate(content: @Composable () -> Unit) {
 @Composable
 private fun MoneyScreen(
     uiState: BookkeepingUiState,
-    onCategoryChange: (String, Category) -> Unit
+    onCategoryChange: (String, Category) -> Unit,
+    onCustomCategoryChange: (String, String?) -> Unit,
+    onAddCustomCategory: (String, TransactionType) -> Unit,
+    onDeleteCustomCategory: (String) -> Unit
 ) {
     Scaffold { innerPadding ->
         LazyColumn(
@@ -122,6 +139,13 @@ private fun MoneyScreen(
         ) {
             item {
                 SummaryCards(uiState = uiState)
+            }
+            item {
+                CustomCategoryManagerCard(
+                    categories = uiState.customCategories,
+                    onAdd = onAddCustomCategory,
+                    onDelete = onDeleteCustomCategory
+                )
             }
             item {
                 CategorySummary(uiState = uiState)
@@ -148,8 +172,91 @@ private fun MoneyScreen(
             items(uiState.transactions, key = { it.id }) { tx ->
                 TransactionRow(
                     tx = tx,
-                    onCategoryChange = onCategoryChange
+                    customCategories = uiState.customCategories,
+                    onCategoryChange = onCategoryChange,
+                    onCustomCategoryChange = onCustomCategoryChange
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomCategoryManagerCard(
+    categories: List<CustomCategory>,
+    onAdd: (String, TransactionType) -> Unit,
+    onDelete: (String) -> Unit
+) {
+    var inputName by remember { mutableStateOf("") }
+    var selectedType by remember { mutableStateOf(TransactionType.EXPENSE) }
+    var typeExpanded by remember { mutableStateOf(false) }
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = "커스텀 카테고리",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(text = "유형")
+                Row(
+                    modifier = Modifier
+                        .clickable { typeExpanded = true }
+                        .background(Color(0xFFF5F5F5))
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Text(text = if (selectedType == TransactionType.INCOME) "수입" else "지출")
+                }
+                DropdownMenu(expanded = typeExpanded, onDismissRequest = { typeExpanded = false }) {
+                    DropdownMenuItem(
+                        text = { Text("지출") },
+                        onClick = {
+                            selectedType = TransactionType.EXPENSE
+                            typeExpanded = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("수입") },
+                        onClick = {
+                            selectedType = TransactionType.INCOME
+                            typeExpanded = false
+                        }
+                    )
+                }
+            }
+            OutlinedTextField(
+                modifier = Modifier.fillMaxWidth(),
+                value = inputName,
+                onValueChange = { inputName = it },
+                label = { Text("카테고리 이름") },
+                singleLine = true
+            )
+            Button(
+                onClick = {
+                    onAdd(inputName, selectedType)
+                    inputName = ""
+                },
+                enabled = inputName.isNotBlank()
+            ) {
+                Text("카테고리 추가")
+            }
+            if (categories.isEmpty()) {
+                Text("등록된 커스텀 카테고리가 없습니다.")
+            } else {
+                categories.forEach { category ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val typeLabel = if (category.type == TransactionType.INCOME) "수입" else "지출"
+                        Text("${category.label} ($typeLabel)")
+                        TextButton(onClick = { onDelete(category.id) }) {
+                            Text("삭제")
+                        }
+                    }
+                }
             }
         }
     }
@@ -192,6 +299,22 @@ private fun CategorySummary(uiState: BookkeepingUiState) {
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(text = category.label)
+                            Text(text = formatMoney(amount))
+                        }
+                    }
+            }
+            if (uiState.customCategoryTotals.isNotEmpty()) {
+                Divider()
+                Text(text = "커스텀 카테고리 합계", fontWeight = FontWeight.Bold)
+                uiState.customCategoryTotals.entries
+                    .sortedByDescending { it.value }
+                    .forEach { (customId, amount) ->
+                        val label = uiState.customCategories.firstOrNull { it.id == customId }?.label ?: "삭제된 카테고리"
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(text = label)
                             Text(text = formatMoney(amount))
                         }
                     }
@@ -264,7 +387,7 @@ private fun AmountBar(
                 .background(Color(0xFFECEFF1))
         ) {
             if (ratio > 0f) {
-                androidx.compose.foundation.layout.Box(
+                Box(
                     modifier = Modifier
                         .fillMaxHeight()
                         .fillMaxWidth(ratio)
@@ -279,16 +402,20 @@ private fun AmountBar(
 @Composable
 private fun TransactionRow(
     tx: Transaction,
-    onCategoryChange: (String, Category) -> Unit
+    customCategories: List<CustomCategory>,
+    onCategoryChange: (String, Category) -> Unit,
+    onCustomCategoryChange: (String, String?) -> Unit
 ) {
     val dateFormat = SimpleDateFormat("MM-dd HH:mm", Locale.KOREA)
     val sign = if (tx.type == TransactionType.INCOME) "+" else "-"
     val color = if (tx.type == TransactionType.INCOME) Color(0xFF1565C0) else Color(0xFFC62828)
+    val selectedCustom = customCategories.firstOrNull { it.id == tx.customCategoryId }
+    val title = selectedCustom?.label ?: tx.category.label
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(text = tx.category.label, fontWeight = FontWeight.Bold)
+                Text(text = title, fontWeight = FontWeight.Bold)
                 Text(text = "$sign${formatMoney(tx.amount)}", color = color, fontWeight = FontWeight.Bold)
             }
             Text(text = "${dateFormat.format(Date(tx.createdAt))} · ${tx.source}")
@@ -297,9 +424,14 @@ private fun TransactionRow(
             }
             Text(text = tx.memo)
             CategorySelector(
-                current = tx.category,
+                currentCategory = tx.category,
+                currentCustomCategoryId = tx.customCategoryId,
                 type = tx.type,
-                onSelect = { category -> onCategoryChange(tx.id, category) }
+                customCategories = customCategories,
+                onSelectCategory = { category -> onCategoryChange(tx.id, category) },
+                onSelectCustomCategory = { customId ->
+                    onCustomCategoryChange(tx.id, customId)
+                }
             )
         }
     }
@@ -307,12 +439,18 @@ private fun TransactionRow(
 
 @Composable
 private fun CategorySelector(
-    current: Category,
+    currentCategory: Category,
+    currentCustomCategoryId: String?,
     type: TransactionType,
-    onSelect: (Category) -> Unit
+    customCategories: List<CustomCategory>,
+    onSelectCategory: (Category) -> Unit,
+    onSelectCustomCategory: (String?) -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    val selectable = Category.entries.filter { it.isSelectableFor(type) }
+    var baseExpanded by remember { mutableStateOf(false) }
+    var customExpanded by remember { mutableStateOf(false) }
+    val selectableBase = Category.entries.filter { it.isSelectableFor(type) }
+    val selectableCustom = customCategories.filter { it.type == type }
+    val customLabel = selectableCustom.firstOrNull { it.id == currentCustomCategoryId }?.label ?: "없음"
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
@@ -320,25 +458,52 @@ private fun CategorySelector(
             style = MaterialTheme.typography.labelMedium,
             color = Color(0xFF546E7A)
         )
-        Row(
-            modifier = Modifier
-                .clickable { expanded = true }
-                .background(Color(0xFFF5F5F5))
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(text = current.label)
-            Text(text = "▼")
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            selectable.forEach { category ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier
+                    .clickable { baseExpanded = true }
+                    .background(Color(0xFFF5F5F5))
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Text(text = "기본: ${currentCategory.label} ▼")
+            }
+            DropdownMenu(expanded = baseExpanded, onDismissRequest = { baseExpanded = false }) {
+                selectableBase.forEach { category ->
+                    DropdownMenuItem(
+                        text = { Text(category.label) },
+                        onClick = {
+                            baseExpanded = false
+                            onSelectCategory(category)
+                        }
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .clickable { customExpanded = true }
+                    .background(Color(0xFFF5F5F5))
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Text(text = "커스텀: $customLabel ▼")
+            }
+            DropdownMenu(expanded = customExpanded, onDismissRequest = { customExpanded = false }) {
                 DropdownMenuItem(
-                    text = { Text(category.label) },
+                    text = { Text("없음") },
                     onClick = {
-                        expanded = false
-                        onSelect(category)
+                        customExpanded = false
+                        onSelectCustomCategory(null)
                     }
                 )
+                selectableCustom.forEach { category ->
+                    DropdownMenuItem(
+                        text = { Text(category.label) },
+                        onClick = {
+                            customExpanded = false
+                            onSelectCustomCategory(category.id)
+                        }
+                    )
+                }
             }
         }
     }

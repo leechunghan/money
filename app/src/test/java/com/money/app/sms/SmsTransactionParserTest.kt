@@ -66,4 +66,26 @@ class SmsTransactionParserTest {
         assertEquals(TransactionType.EXPENSE, transaction?.type)
         assertEquals(Category.TRANSPORT, transaction?.category)
     }
+
+    @Test
+    fun parse_with_profile_rule_applies_profile_keywords() {
+        val profile = SmsRuleProfile(
+            name = "TEST_PROFILE",
+            senderKeywords = listOf("테스트카드"),
+            incomeKeywords = listOf("테스트입금"),
+            expenseKeywords = listOf("테스트결제"),
+            categoryKeywords = mapOf(
+                Category.FOOD to listOf("테스트식당")
+            )
+        )
+        val profiledParser = SmsTransactionParser(ruleProfiles = listOf(profile))
+        val body = "[테스트카드] 테스트결제 9,900원 테스트식당"
+
+        val transaction = profiledParser.parse(body = body, sender = "테스트카드")
+
+        assertNotNull(transaction)
+        assertEquals(TransactionType.EXPENSE, transaction?.type)
+        assertEquals(Category.FOOD, transaction?.category)
+        assertEquals(9_900L, transaction?.amount)
+    }
 }

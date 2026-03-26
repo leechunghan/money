@@ -4,13 +4,15 @@ import com.money.app.model.Category
 import com.money.app.model.Transaction
 import com.money.app.model.TransactionType
 
-class SmsTransactionParser {
+class SmsTransactionParser(
+    private val ruleProfiles: List<SmsRuleProfile> = emptyList()
+) {
     private val amountPattern = Regex("""(\d{1,3}(?:,\d{3})+|\d+)\s*원""")
 
     fun parse(body: String, sender: String?): Transaction? {
-        val type = inferType(body) ?: return null
-        val amount = extractAmount(body, type) ?: return null
-        val category = inferCategory(body, type)
+        val type = inferType(body, sender) ?: return null
+        val amount = extractAmount(body) ?: return null
+        val category = inferCategory(body, type, sender)
         val memo = body.lines().firstOrNull().orEmpty().take(80)
 
         return Transaction(
@@ -23,7 +25,7 @@ class SmsTransactionParser {
         )
     }
 
-    private fun extractAmount(text: String, type: TransactionType): Long? {
+    private fun extractAmount(text: String): Long? {
         val matches = amountPattern.findAll(text).toList()
         if (matches.isEmpty()) return null
 
@@ -42,8 +44,14 @@ class SmsTransactionParser {
         return raw.replace("원", "").replace(",", "").trim().toLongOrNull()
     }
 
-    private fun inferType(text: String): TransactionType? {
+    private fun inferType(text: String, sender: String?): TransactionType? {
         val normalized = text.lowercase()
+        val candidateRules = pickCandidateRules(sender)
+
+        candidateRules.forEach { rule ->
+            rule.inferType(normalized)?.let { return it }
+        }
+
         val incomeKeywords = listOf(
             "입금", "급여", "환급", "이체입금", "입급", "송금받음", "급여이체", "캐시백", "정산입금"
         )
@@ -56,7 +64,7 @@ class SmsTransactionParser {
         return null
     }
 
-    private fun inferCategory(text: String, type: TransactionType): Category {
+    private fun inferCategory(text: String, type: TransactionType, sender: String?): Category {
         val normalized = text.lowercase()
 
         if (type == TransactionType.INCOME) {
@@ -64,6 +72,11 @@ class SmsTransactionParser {
                 return Category.SALARY
             }
             return Category.EXTRA_INCOME
+        }
+
+        val candidateRules = pickCandidateRules(sender)
+        candidateRules.forEach { rule ->
+            rule.inferCategory(normalized)?.let { return it }
         }
 
         return when {
@@ -76,5 +89,10 @@ class SmsTransactionParser {
             listOf("마트", "생활", "다이소", "올리브영").any { normalized.contains(it) } -> Category.LIVING
             else -> Category.ETC_EXPENSE
         }
+    }
+
+    private fun pickCandidateRules(sender: String?): List<SmsRuleProfile> {
+        val senderMatched = ruleProfiles.filter { it.matchesSender(sender) }
+        return if (senderMatched.isNotEmpty()) senderMatched else ruleProfiles
     }
 }

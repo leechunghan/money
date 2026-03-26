@@ -5,20 +5,23 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.money.app.data.TransactionRepository
 import com.money.app.model.Category
+import com.money.app.model.CustomCategory
 import com.money.app.model.Transaction
 import com.money.app.model.TransactionType
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
 data class BookkeepingUiState(
     val transactions: List<Transaction> = emptyList(),
+    val customCategories: List<CustomCategory> = emptyList(),
     val totalIncome: Long = 0L,
     val totalExpense: Long = 0L,
     val categoryTotals: Map<Category, Long> = emptyMap(),
+    val customCategoryTotals: Map<String, Long> = emptyMap(),
     val weeklyRows: List<PeriodSummaryRow> = emptyList(),
     val monthlyRows: List<PeriodSummaryRow> = emptyList()
 ) {
@@ -28,8 +31,10 @@ data class BookkeepingUiState(
 class BookkeepingViewModel(
     private val repository: TransactionRepository
 ) : ViewModel() {
-    val uiState: StateFlow<BookkeepingUiState> = repository.transactions
-        .map { transactions ->
+    val uiState: StateFlow<BookkeepingUiState> = combine(
+        repository.transactions,
+        repository.customCategories
+    ) { transactions, customCategories ->
             val income = transactions
                 .filter { it.type == TransactionType.INCOME }
                 .sumOf { it.amount }
@@ -39,14 +44,20 @@ class BookkeepingViewModel(
             val categoryMap = transactions
                 .groupBy { it.category }
                 .mapValues { (_, list) -> list.sumOf { it.amount } }
+            val customCategoryMap = transactions
+                .filter { it.customCategoryId != null }
+                .groupBy { it.customCategoryId.orEmpty() }
+                .mapValues { (_, list) -> list.sumOf { it.amount } }
             val weeklyRows = buildDailyRows(transactions, 7)
             val monthlyRows = buildWeeklyRows(transactions, 4)
 
             BookkeepingUiState(
                 transactions = transactions,
+                customCategories = customCategories,
                 totalIncome = income,
                 totalExpense = expense,
                 categoryTotals = categoryMap,
+                customCategoryTotals = customCategoryMap,
                 weeklyRows = weeklyRows,
                 monthlyRows = monthlyRows
             )
@@ -60,6 +71,30 @@ class BookkeepingViewModel(
     fun updateCategory(transactionId: String, category: Category) {
         viewModelScope.launch {
             repository.updateTransactionCategory(transactionId, category)
+        }
+    }
+
+    fun updateCustomCategory(
+        transactionId: String,
+        customCategoryId: String?
+    ) {
+        viewModelScope.launch {
+            repository.updateTransactionCustomCategory(
+                id = transactionId,
+                customCategoryId = customCategoryId
+            )
+        }
+    }
+
+    fun addCustomCategory(name: String, type: TransactionType) {
+        viewModelScope.launch {
+            repository.addCustomCategory(name, type)
+        }
+    }
+
+    fun deleteCustomCategory(id: String) {
+        viewModelScope.launch {
+            repository.deleteCustomCategory(id)
         }
     }
 

@@ -7,6 +7,7 @@ data class Transaction(
     val amount: Long,
     val type: TransactionType,
     val category: Category,
+    val customCategoryId: String? = null,
     val memo: String,
     val source: String,
     val sender: String?,
