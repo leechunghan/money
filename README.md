@@ -18,6 +18,41 @@
 - 카드사/은행별 발신자 키워드, 수입/지출 키워드, 카테고리 키워드를 파일로 분리
 - `SmsRuleLoader`가 앱 시작 시 로딩하고 `SmsTransactionParser`에서 적용
 
+## 개발/빌드 환경
+
+### 필수 버전
+- **JDK**: 17
+- **Gradle**: 8.7 (`gradle-wrapper.properties`)
+- **Android Gradle Plugin(AGP)**: 8.6.0
+- **Kotlin**: 2.0.0
+- **KSP**: 2.0.0-1.0.24
+- **Android SDK**
+  - `compileSdk`: 34
+  - `targetSdk`: 34
+  - `minSdk`: 26
+  - Build Tools: 34.x 권장
+
+### 로컬 빌드 전 준비
+1. Android SDK 설치
+2. 아래 중 하나 설정
+   - 환경변수 `ANDROID_HOME` 또는 `ANDROID_SDK_ROOT`
+   - 프로젝트 `local.properties`에 `sdk.dir=/path/to/Android/Sdk`
+
+예시 (`local.properties`):
+```properties
+sdk.dir=/Users/yourname/Library/Android/sdk
+```
+
+### 빌드 명령
+- 디버그 APK:
+```bash
+./gradlew :app:assembleDebug
+```
+- 유닛 테스트:
+```bash
+./gradlew test
+```
+
 ## 구조
 
 - `sms/SmsBroadcastReceiver`: SMS 수신 진입점
